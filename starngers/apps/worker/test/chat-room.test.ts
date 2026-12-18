@@ -18,6 +18,38 @@ import {
 } from "@strangers/protocol";
 import { StatsStore } from "../src/stats-store";
 
+function fakeSqlStorage(
+  schemaCount: number,
+  peakOnline = 0
+): SqlStorage & { writes: string[] } {
+  const writes: string[] = [];
+  return {
+    writes,
+    exec(query: string) {
+      if (
+        query.includes("CREATE TABLE") ||
+        query.includes("INSERT OR IGNORE") ||
+        query.includes("UPDATE aggregates")
+      ) {
+        writes.push(query);
+      }
+
+      return {
+        one() {
+          if (query.includes("sqlite_master")) return { count: schemaCount };
+          if (query.includes("peak_online")) {
+            return { peak_online: peakOnline };
+          }
+          return { count: 0 };
+        },
+        toArray() {
+          return [];
+        },
+      };
+    },
+  } as unknown as SqlStorage & { writes: string[] };
+}
+
 class TestSocketClient {
   private readonly queue: ServerMessage[] = [];
   private readonly waiters: Array<(msg: ServerMessage) => void> = [];
@@ -514,6 +546,26 @@ describe("Slice 3 — Hardening, Rate Limits, Hibernation & 30s Reconnect Grace 
         .one().count;
       expect(pending).toBe(0);
     });
+  });
+});
+
+describe("StatsStore write reduction", () => {
+  it("does not rewrite schema tables on every Durable Object wake", () => {
+    const sql = fakeSqlStorage(4);
+    const store = new StatsStore(sql);
+
+    store.initialize(Date.now());
+
+    expect(sql.writes).toEqual([]);
+  });
+
+  it("does not write peak online when the count does not increase", () => {
+    const sql = fakeSqlStorage(4, 25);
+    const store = new StatsStore(sql);
+
+    store.recordOnlineCount(20);
+
+    expect(sql.writes).toEqual([]);
   });
 });
 

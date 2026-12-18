@@ -24,40 +24,51 @@ export class StatsStore {
   constructor(private readonly sql: SqlStorage) {}
 
   initialize(nowMs: number): void {
-    this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS aggregates (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        total_messages INTEGER NOT NULL DEFAULT 0,
-        total_matches INTEGER NOT NULL DEFAULT 0,
-        peak_online INTEGER NOT NULL DEFAULT 0,
-        started_at INTEGER NOT NULL
-      );
+    const { count: schemaCount } = this.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) as count
+         FROM sqlite_master
+         WHERE type = 'table'
+           AND name IN ('aggregates', 'matches_by_day', 'recent_events', 'pending_disconnects')`
+      )
+      .one();
 
-      CREATE TABLE IF NOT EXISTS matches_by_day (
-        day TEXT PRIMARY KEY,
-        count INTEGER NOT NULL DEFAULT 0
-      );
+    if (schemaCount < 4) {
+      this.sql.exec(`
+        CREATE TABLE IF NOT EXISTS aggregates (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          total_messages INTEGER NOT NULL DEFAULT 0,
+          total_matches INTEGER NOT NULL DEFAULT 0,
+          peak_online INTEGER NOT NULL DEFAULT 0,
+          started_at INTEGER NOT NULL
+        );
 
-      CREATE TABLE IF NOT EXISTS recent_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ts INTEGER NOT NULL,
-        type TEXT NOT NULL,
-        meta TEXT
-      );
+        CREATE TABLE IF NOT EXISTS matches_by_day (
+          day TEXT PRIMARY KEY,
+          count INTEGER NOT NULL DEFAULT 0
+        );
 
-      CREATE TABLE IF NOT EXISTS pending_disconnects (
-        session_token TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        partner_id TEXT NOT NULL,
-        expires_at INTEGER NOT NULL
-      );
-    `);
+        CREATE TABLE IF NOT EXISTS recent_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ts INTEGER NOT NULL,
+          type TEXT NOT NULL,
+          meta TEXT
+        );
 
-    this.sql.exec(
-      `INSERT OR IGNORE INTO aggregates (id, total_messages, total_matches, peak_online, started_at)
-       VALUES (1, 0, 0, 0, ?)`,
-      nowMs
-    );
+        CREATE TABLE IF NOT EXISTS pending_disconnects (
+          session_token TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          partner_id TEXT NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
+      `);
+
+      this.sql.exec(
+        `INSERT OR IGNORE INTO aggregates (id, total_messages, total_matches, peak_online, started_at)
+         VALUES (1, 0, 0, 0, ?)`,
+        nowMs
+      );
+    }
 
     // The in-memory trim counter is lost on every DO wake, so an object that wakes
     // more often than it inserts would never trim. Clamp the persisted ring here.
@@ -70,6 +81,13 @@ export class StatsStore {
   }
 
   recordOnlineCount(online: number): void {
+    const { peak_online } = this.sql
+      .exec<{ peak_online: number }>(
+        `SELECT peak_online FROM aggregates WHERE id = 1`
+      )
+      .one();
+    if (online <= peak_online) return;
+
     this.sql.exec(
       `UPDATE aggregates SET peak_online = MAX(peak_online, ?) WHERE id = 1`,
       online
