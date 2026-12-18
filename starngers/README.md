@@ -6,8 +6,8 @@ Zero message content or user identifiers are ever persisted.
 
 ## Architecture (All-in-One Cloudflare Workers)
 
-- `packages/protocol` — Shared TypeScript protocol types, constants (`1000` char limit, `10 msg / 10s` rate limit, `10s` reconnect grace), and runtime frame parsers.
-- `apps/web` — Mobile-first Next.js App Router + Tailwind CSS v4 static export (`apps/web/out`) featuring the Metropolitan University logo, full-bleed campus background, safe-area thumb-zone UI, student chat (`/`), and live 5s-polling admin dashboard (`/admin`). Automatically uses same-origin `wss://<host>/ws` and `<origin>/admin/stats`.
+- `packages/protocol` — Shared TypeScript protocol types, constants (`1000` char limit, `10 msg / 10s` rate limit, `30s` reconnect grace), and runtime frame parsers.
+- `apps/web` — Mobile-first Next.js App Router + Tailwind CSS v4 static export (`apps/web/out`) featuring an MU Strangers wordmark, full-bleed campus background, PWA install support, safe-area thumb-zone UI, student chat (`/`), and live 5s-polling admin dashboard (`/admin`). Automatically uses same-origin `wss://<host>/ws` and `<origin>/admin/stats`.
 - `apps/worker` — Single Cloudflare Worker (`mu-strangers`) serving static assets via `env.ASSETS`, WebSocket Hibernation (`ctx.acceptWebSocket` + `serializeAttachment`) on `/ws`, SQLite-backed `ChatRoom` Durable Object (`new_sqlite_classes`, free-tier compatible), DO alarm for 30s reconnect grace, and constant-time SHA-256 Bearer auth on `GET /admin/stats`.
 
 ## Local Development
