@@ -9,7 +9,14 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, CornerUpLeft, RotateCw, SmilePlus, X } from "lucide-react";
+import {
+  ArrowUp,
+  CornerUpLeft,
+  Pencil,
+  RotateCw,
+  SmilePlus,
+  X,
+} from "lucide-react";
 import {
   MAX_MESSAGE_LENGTH,
   REACTION_EMOJIS,
@@ -38,6 +45,7 @@ interface ChatRoomViewProps {
   graceSeconds: number | null;
   error: ChatError | null;
   onSendMessage: (text: string, replyTo?: string) => boolean;
+  onEditMessage: (messageId: string, text: string) => boolean;
   onToggleReaction: (messageId: string, emoji: ReactionEmoji) => void;
   onTypingChange: (isTyping: boolean) => void;
   onLeave: () => void;
@@ -230,6 +238,11 @@ const MessageBubble = memo(function MessageBubble({
         >
           <QuoteBlock quoted={quoted} isMe={isMe} />
           <span className="whitespace-pre-wrap">{message.text}</span>
+          {message.edited ? (
+            <span className="ml-1 text-[10.5px] font-semibold opacity-70">
+              edited
+            </span>
+          ) : null}
         </div>
 
         <ReactionRow message={message} onToggleReaction={onToggleReaction} />
@@ -260,6 +273,7 @@ export function ChatRoomView({
   graceSeconds,
   error,
   onSendMessage,
+  onEditMessage,
   onToggleReaction,
   onTypingChange,
   onLeave,
@@ -268,6 +282,7 @@ export function ChatRoomView({
   const [draft, setDraft] = useState("");
   const [graceLeft, setGraceLeft] = useState<number | null>(null);
   const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
@@ -324,6 +339,7 @@ export function ChatRoomView({
   // at a message that no longer exists would send a dangling id.
   useEffect(() => {
     setReplyToId(null);
+    setEditingId(null);
     setActiveId(null);
     setPickerOpen(false);
   }, [phase]);
@@ -420,6 +436,7 @@ export function ChatRoomView({
 
   const messageById = new Map(messages.map((msg) => [msg.id, msg]));
   const replyTarget = replyToId ? messageById.get(replyToId) : undefined;
+  const editingMessage = editingId ? messageById.get(editingId) : undefined;
   const activeMessage = activeId ? messageById.get(activeId) : undefined;
 
   const canSend =
@@ -430,6 +447,14 @@ export function ChatRoomView({
 
   function submitDraft() {
     if (!canSend) return;
+    if (editingId) {
+      const edited = onEditMessage(editingId, draft);
+      if (edited) {
+        setDraft("");
+        setEditingId(null);
+      }
+      return;
+    }
     const sent = onSendMessage(draft, replyToId ?? undefined);
     if (sent) {
       setDraft("");
@@ -445,11 +470,26 @@ export function ChatRoomView({
   }, []);
 
   const handleReply = useCallback((messageId: string) => {
+    setEditingId(null);
     setReplyToId(messageId);
     setActiveId(null);
     setPickerOpen(false);
     inputRef.current?.focus();
   }, []);
+
+  const handleEdit = useCallback(
+    (messageId: string) => {
+      const target = messageById.get(messageId);
+      if (!target || target.from !== "me") return;
+      setReplyToId(null);
+      setEditingId(messageId);
+      setDraft(target.text);
+      setActiveId(null);
+      setPickerOpen(false);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    },
+    [messageById]
+  );
 
   const handleToggleReaction = useCallback(
     (messageId: string, emoji: ReactionEmoji) => {
@@ -618,7 +658,30 @@ export function ChatRoomView({
             </p>
           ) : null}
 
-          {replyTarget ? (
+          {editingMessage ? (
+            <div className="panel mb-2 flex items-center gap-2 rounded-xl px-3 py-2">
+              <Pencil className="h-4 w-4 shrink-0 text-typing-a" />
+              <div className="min-w-0 flex-1">
+                <span className="block text-[12px] font-bold text-ink">
+                  Editing message
+                </span>
+                <span className="line-clamp-1 break-words text-[12.5px] font-medium text-ink-muted">
+                  {editingMessage.text}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setDraft("");
+                }}
+                aria-label="Cancel edit"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : replyTarget ? (
             <div className="panel mb-2 flex items-start gap-2 rounded-xl px-3 py-2">
               <CornerUpLeft className="mt-0.5 h-4 w-4 shrink-0 text-typing-a" />
               <div className="min-w-0 flex-1 border-l-2 border-quote-line pl-2.5 text-[13px] leading-snug">
@@ -735,6 +798,17 @@ export function ChatRoomView({
                     activeIsMe ? "justify-end" : "justify-start"
                   }`}
                 >
+                  {activeIsMe ? (
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(activeId)}
+                      aria-label="Edit this message"
+                      className="raised inline-flex h-11 cursor-pointer items-center gap-1 rounded-full border border-raised-line px-3 text-[13px] font-semibold text-ink-muted shadow-[0_10px_24px_rgba(2,6,18,0.35)] transition-colors hover:bg-surface-hover hover:text-ink sm:h-8 sm:px-2.5 sm:text-[12px]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => handleReply(activeId)}

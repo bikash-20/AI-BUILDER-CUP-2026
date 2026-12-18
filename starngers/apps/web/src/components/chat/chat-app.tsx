@@ -81,6 +81,11 @@ export function ChatApp() {
       clientRef.current?.toggleReaction(messageId, emoji),
     []
   );
+  const editMessage = useCallback(
+    (messageId: string, text: string) =>
+      clientRef.current?.editMessage(messageId, text) ?? false,
+    []
+  );
 
   if (snapshot.phase === "landing") {
     return (
@@ -122,6 +127,7 @@ export function ChatApp() {
         graceSeconds={snapshot.graceSeconds}
         error={snapshot.error}
         onSendMessage={sendMessage}
+        onEditMessage={editMessage}
         onToggleReaction={toggleReaction}
         onTypingChange={(isTyping) => clientRef.current?.setTyping(isTyping)}
         onLeave={() => clientRef.current?.leaveChat()}

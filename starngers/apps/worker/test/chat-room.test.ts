@@ -744,6 +744,48 @@ describe("Slice 4 — Regressions for fixed defects", () => {
     bob.close();
   });
 
+  it("relays a message edit without increasing the message counter", async () => {
+    const alice = await connectClient();
+    const bob = await connectClient();
+    await alice.waitForType("online");
+    await bob.waitForType("online");
+
+    alice.send({ type: "join" });
+    await alice.waitForType("queued");
+    bob.send({ type: "join" });
+    await alice.waitForType("matched");
+    await bob.waitForType("matched");
+
+    alice.send({ type: "message", text: "before", id: "e-1" });
+    await bob.waitForType("message");
+
+    const beforeStats = (await (
+      await SELF.fetch("https://worker.example.com/admin/stats", {
+        headers: { Authorization: "Bearer test-admin-secret-token" },
+      })
+    ).json()) as AdminStats;
+
+    alice.send({ type: "edit", id: "e-1", text: "after" });
+    expect(await bob.waitForType("edit")).toEqual({
+      type: "edit",
+      id: "e-1",
+      text: "after",
+    });
+
+    const afterStats = (await (
+      await SELF.fetch("https://worker.example.com/admin/stats", {
+        headers: { Authorization: "Bearer test-admin-secret-token" },
+      })
+    ).json()) as AdminStats;
+
+    expect(afterStats.totalMessages).toBe(beforeStats.totalMessages);
+
+    alice.send({ type: "leave" });
+    await bob.waitForType("partner_left");
+    alice.close();
+    bob.close();
+  });
+
   it("rejects a reply reference that is not a well-formed message id", async () => {
     const alice = await connectClient();
     const bob = await connectClient();

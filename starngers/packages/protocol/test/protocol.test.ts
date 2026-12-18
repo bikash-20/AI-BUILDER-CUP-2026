@@ -28,6 +28,34 @@ describe("parseClientMessage", () => {
       ok: true,
       message: { type: "message", text: exactLimit, id: "m-1" },
     });
+
+  });
+
+  it("parses message edits and rejects empty or oversized edits", () => {
+    expect(
+      parseClientMessage(
+        JSON.stringify({ type: "edit", id: "m-1", text: "edited" })
+      )
+    ).toEqual({
+      ok: true,
+      message: { type: "edit", id: "m-1", text: "edited" },
+    });
+
+    expect(
+      parseClientMessage(
+        JSON.stringify({ type: "edit", id: "m-1", text: "   " })
+      )
+    ).toEqual({ ok: false, code: "INVALID_MESSAGE" });
+
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "edit",
+          id: "m-1",
+          text: "a".repeat(MAX_MESSAGE_LENGTH + 1),
+        })
+      )
+    ).toEqual({ ok: false, code: "MESSAGE_TOO_LONG" });
   });
 
   it("returns MESSAGE_TOO_LONG when message exceeds 1000 characters", () => {

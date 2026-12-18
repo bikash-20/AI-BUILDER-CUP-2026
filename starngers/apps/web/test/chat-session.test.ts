@@ -435,6 +435,77 @@ describe("ChatSessionClient", () => {
     client.disconnect();
   });
 
+  it("edits one of our messages locally and relays the edit", () => {
+    FakeWebSocket.instances = [];
+    const client = new ChatSessionClient({
+      url: "wss://chat.example.workers.dev/ws",
+      createSocket: (url) => new FakeWebSocket(url),
+    });
+
+    client.connect();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.emitOpen();
+    ws.emitMessage({
+      type: "matched",
+      partnerId: "p-1",
+      sessionToken: "tok-1",
+    });
+
+    client.sendMessage("before edit");
+    const messageId = client.getSnapshot().messages.at(-1)!.id;
+
+    expect(client.editMessage(messageId, "after edit")).toBe(true);
+    expect(JSON.parse(ws.sent.at(-1)!)).toEqual({
+      type: "edit",
+      id: messageId,
+      text: "after edit",
+    });
+    expect(client.getSnapshot().messages.at(-1)).toMatchObject({
+      id: messageId,
+      text: "after edit",
+      edited: true,
+    });
+
+    client.disconnect();
+  });
+
+  it("applies a partner edit to the matching message", () => {
+    FakeWebSocket.instances = [];
+    const client = new ChatSessionClient({
+      url: "wss://chat.example.workers.dev/ws",
+      createSocket: (url) => new FakeWebSocket(url),
+    });
+
+    client.connect();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.emitOpen();
+    ws.emitMessage({
+      type: "matched",
+      partnerId: "p-1",
+      sessionToken: "tok-1",
+    });
+    ws.emitMessage({
+      type: "message",
+      text: "before",
+      from: "stranger",
+      id: "s-1",
+    });
+
+    ws.emitMessage({
+      type: "edit",
+      id: "s-1",
+      text: "after",
+    });
+
+    expect(client.getSnapshot().messages.at(-1)).toMatchObject({
+      id: "s-1",
+      text: "after",
+      edited: true,
+    });
+
+    client.disconnect();
+  });
+
   it("keeps a reply reference whose target has already scrolled out of the transcript", () => {
     FakeWebSocket.instances = [];
     const client = new ChatSessionClient({

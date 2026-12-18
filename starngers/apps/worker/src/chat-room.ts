@@ -332,6 +332,9 @@ export class ChatRoom extends DurableObject<Env> {
       case "message":
         this.handleMessage(ws, attachment, parsed.message);
         break;
+      case "edit":
+        this.handleEdit(ws, attachment, parsed.message);
+        break;
       case "typing":
         this.handleTyping(ws, attachment, parsed.message.isTyping);
         break;
@@ -617,6 +620,50 @@ export class ChatRoom extends DurableObject<Env> {
       ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
     });
     this.stats.recordMessage(now);
+  }
+
+  private handleEdit(
+    ws: WebSocket,
+    attachment: SocketAttachment,
+    edit: Extract<ClientMessage, { type: "edit" }>
+  ): void {
+    if (attachment.state !== "paired" || !attachment.partnerId) {
+      this.send(ws, { type: "error", code: "NOT_MATCHED" });
+      return;
+    }
+
+    const partner = this.indexByUserId(this.loadSockets(), ws).get(
+      attachment.partnerId
+    );
+    if (!partner) {
+      this.send(ws, { type: "error", code: "NOT_MATCHED" });
+      return;
+    }
+
+    const now = Date.now();
+    const recentTimestamps = attachment.rateTimestamps.filter(
+      (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+    );
+    if (recentTimestamps.length >= RATE_LIMIT_MAX_MESSAGES) {
+      this.setAttachment(ws, {
+        ...attachment,
+        rateTimestamps: recentTimestamps,
+      });
+      this.stats.recordEvent("rate_limited", now);
+      this.send(ws, { type: "error", code: "RATE_LIMITED" });
+      return;
+    }
+
+    recentTimestamps.push(now);
+    this.setAttachment(ws, {
+      ...attachment,
+      rateTimestamps: recentTimestamps,
+    });
+    this.send(partner.ws, {
+      type: "edit",
+      id: edit.id,
+      text: edit.text,
+    });
   }
 
   private handleReaction(

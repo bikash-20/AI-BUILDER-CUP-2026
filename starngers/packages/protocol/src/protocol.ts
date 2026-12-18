@@ -58,6 +58,7 @@ export type ClientMessage =
   | { type: "join" }
   | { type: "leave" }
   | { type: "message"; text: string; id: string; replyTo?: string }
+  | { type: "edit"; text: string; id: string }
   | { type: "typing"; isTyping: boolean }
   | {
       type: "reaction";
@@ -79,6 +80,7 @@ export type ServerMessage =
       id: string;
       replyTo?: string;
     }
+  | { type: "edit"; text: string; id: string }
   | { type: "typing"; isTyping: boolean }
   | {
       type: "reaction";
@@ -177,6 +179,24 @@ export function parseClientMessage(raw: string): ParseClientMessageResult {
         message: { type: "typing", isTyping: parsed.isTyping },
       };
     }
+    case "edit": {
+      if (typeof parsed.text !== "string") {
+        return { ok: false, code: "INVALID_MESSAGE" };
+      }
+      if (parsed.text.trim().length === 0) {
+        return { ok: false, code: "INVALID_MESSAGE" };
+      }
+      if (parsed.text.length > MAX_MESSAGE_LENGTH) {
+        return { ok: false, code: "MESSAGE_TOO_LONG" };
+      }
+      if (!isValidMessageId(parsed.id)) {
+        return { ok: false, code: "INVALID_MESSAGE" };
+      }
+      return {
+        ok: true,
+        message: { type: "edit", text: parsed.text, id: parsed.id },
+      };
+    }
     case "reaction": {
       if (!isValidMessageId(parsed.messageId)) {
         return { ok: false, code: "INVALID_MESSAGE" };
@@ -255,6 +275,15 @@ export function parseServerMessage(raw: string): ServerMessage | null {
             ...(parsed.replyTo === undefined ? {} : { replyTo: parsed.replyTo }),
           }
         : null;
+    }
+    case "edit": {
+      if (
+        typeof parsed.text !== "string" ||
+        !isValidMessageId(parsed.id)
+      ) {
+        return null;
+      }
+      return { type: "edit", text: parsed.text, id: parsed.id };
     }
     case "reaction": {
       if (!isValidMessageId(parsed.messageId)) return null;

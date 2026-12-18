@@ -40,6 +40,7 @@ export interface ChatMessage {
   ts: number;
   /** Id of the message this one quotes. Resolved by the view against the transcript. */
   replyTo?: string;
+  edited?: boolean;
   /**
    * Who put each emoji here. The server relays a reaction without echoing it to the
    * sender, so the two sides each apply their own half locally; keeping the author
@@ -371,6 +372,39 @@ export class ChatSessionClient {
     return true;
   }
 
+  editMessage(messageId: string, rawText: string): boolean {
+    const trimmed = rawText.trim();
+    if (trimmed.length === 0) return false;
+    if (rawText.length > MAX_MESSAGE_LENGTH) {
+      this.updateSnapshot({
+        error: {
+          code: "MESSAGE_TOO_LONG",
+          message: errorMessageForCode("MESSAGE_TOO_LONG"),
+        },
+      });
+      return false;
+    }
+    if (this.snapshot.phase !== "chatting") return false;
+
+    const target = this.snapshot.messages.find(
+      (message) => message.id === messageId
+    );
+    if (!target || target.from !== "me") return false;
+
+    const sent = this.sendRaw({
+      type: "edit",
+      id: messageId,
+      text: rawText,
+    });
+    if (!sent) return false;
+
+    this.updateSnapshot({
+      messages: this.applyEdit(messageId, rawText),
+      error: null,
+    });
+    return true;
+  }
+
   /**
    * Toggles one of our own emoji on a message. The server never echoes a reaction
    * back to whoever sent it, so this client applies its own half locally and the
@@ -410,6 +444,16 @@ export class ChatSessionClient {
   private appendMessage(msg: ChatMessage): ChatMessage[] {
     const next = [...this.snapshot.messages, msg];
     return next.length > MAX_MESSAGES ? next.slice(-MAX_MESSAGES) : next;
+  }
+
+  private applyEdit(messageId: string, text: string): ChatMessage[] {
+    let changed = false;
+    const next = this.snapshot.messages.map((message) => {
+      if (message.id !== messageId || message.text === text) return message;
+      changed = true;
+      return { ...message, text, edited: true };
+    });
+    return changed ? next : this.snapshot.messages;
   }
 
   /**
@@ -611,6 +655,11 @@ export class ChatSessionClient {
             ...(frame.replyTo === undefined ? {} : { replyTo: frame.replyTo }),
             reactions: [],
           }),
+        });
+        break;
+      case "edit":
+        this.updateSnapshot({
+          messages: this.applyEdit(frame.id, frame.text),
         });
         break;
       case "reaction":
