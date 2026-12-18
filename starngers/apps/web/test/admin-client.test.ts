@@ -54,4 +54,29 @@ describe("admin-client", () => {
     expect(formatEventLabel("rate_limited")).toBe("Rate limit triggered");
     expect(formatEventLabel("message_sent")).toBe("Message relayed");
   });
+
+  it("rejects malformed worker responses instead of exposing invalid stats", async () => {
+    const mockFetch: typeof fetch = async () =>
+      Response.json({
+        online: 12,
+        totalMessages: 4821,
+        totalMatches: 903,
+        matchesToday: 47,
+        peakOnline: 38,
+        uptimeSeconds: 86400,
+        recentEvents: "not-an-array",
+      });
+
+    await expect(
+      fetchAdminStats(
+        "https://worker.example.com",
+        "valid-secret",
+        mockFetch
+      )
+    ).resolves.toEqual({
+      ok: false,
+      status: 0,
+      error: "Invalid worker response.",
+    });
+  });
 });

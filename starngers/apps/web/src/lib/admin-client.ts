@@ -1,8 +1,77 @@
-import type { ActivityEventType, AdminStats } from "@strangers/protocol";
+import {
+  type ActivityEvent,
+  type ActivityEventType,
+  type AdminStats,
+} from "@strangers/protocol";
 
 export type FetchAdminStatsResult =
   | { ok: true; stats: AdminStats }
   | { ok: false; status: number; error: string };
+
+const ACTIVITY_EVENT_TYPES = new Set<ActivityEventType>([
+  "user_joined",
+  "user_left",
+  "matched",
+  "partner_left",
+  "message_sent",
+  "rate_limited",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNonNegative(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function parseActivityEvent(value: unknown): ActivityEvent | null {
+  if (!isRecord(value) || !isFiniteNonNegative(value.ts)) return null;
+  if (
+    typeof value.type !== "string" ||
+    !ACTIVITY_EVENT_TYPES.has(value.type as ActivityEventType)
+  ) {
+    return null;
+  }
+
+  const event: ActivityEvent = {
+    ts: value.ts,
+    type: value.type as ActivityEventType,
+  };
+  if (value.meta !== undefined) {
+    if (!isRecord(value.meta)) return null;
+    event.meta = value.meta as ActivityEvent["meta"];
+  }
+  return event;
+}
+
+export function parseAdminStats(value: unknown): AdminStats | null {
+  if (!isRecord(value)) return null;
+  if (
+    !isFiniteNonNegative(value.online) ||
+    !isFiniteNonNegative(value.totalMessages) ||
+    !isFiniteNonNegative(value.totalMatches) ||
+    !isFiniteNonNegative(value.matchesToday) ||
+    !isFiniteNonNegative(value.peakOnline) ||
+    !isFiniteNonNegative(value.uptimeSeconds) ||
+    !Array.isArray(value.recentEvents)
+  ) {
+    return null;
+  }
+
+  const recentEvents = value.recentEvents.map(parseActivityEvent);
+  if (recentEvents.some((event) => event === null)) return null;
+
+  return {
+    online: value.online,
+    totalMessages: value.totalMessages,
+    totalMatches: value.totalMatches,
+    matchesToday: value.matchesToday,
+    peakOnline: value.peakOnline,
+    uptimeSeconds: value.uptimeSeconds,
+    recentEvents: recentEvents as ActivityEvent[],
+  };
+}
 
 export async function fetchAdminStats(
   baseUrl: string,
@@ -36,7 +105,14 @@ export async function fetchAdminStats(
       };
     }
 
-    const stats = (await response.json()) as AdminStats;
+    const stats = parseAdminStats(await response.json());
+    if (!stats) {
+      return {
+        ok: false,
+        status: 0,
+        error: "Invalid worker response.",
+      };
+    }
     return { ok: true, stats };
   } catch {
     return {
