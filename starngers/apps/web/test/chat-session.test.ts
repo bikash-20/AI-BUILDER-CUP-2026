@@ -91,6 +91,10 @@ describe("ChatSessionClient", () => {
       sessionToken: "tok-1",
     });
     expect(client.getSnapshot().phase).toBe("chatting");
+    expect(client.getSnapshot().messages[0]).toMatchObject({
+      from: "system",
+      systemNotice: "chat_started",
+    });
 
     ws.emitMessage({ type: "typing", isTyping: true });
     expect(client.getSnapshot().partnerTyping).toBe(true);
@@ -118,6 +122,10 @@ describe("ChatSessionClient", () => {
 
     ws.emitMessage({ type: "partner_left" });
     expect(client.getSnapshot().phase).toBe("partner_left");
+    expect(client.getSnapshot().messages.at(-1)).toMatchObject({
+      from: "system",
+      systemNotice: "partner_left",
+    });
 
     client.disconnect();
   });
@@ -308,6 +316,43 @@ describe("ChatSessionClient", () => {
     }
   });
 
+  it("skips reconnect backoff when a hidden tab becomes visible", () => {
+    vi.useFakeTimers();
+    try {
+      FakeWebSocket.instances = [];
+      const client = new ChatSessionClient({
+        url: "wss://chat.example.workers.dev/ws",
+        createSocket: (url) => new FakeWebSocket(url),
+      });
+
+      client.connect();
+      const ws = FakeWebSocket.instances[0]!;
+      ws.emitOpen();
+      ws.emitMessage({
+        type: "matched",
+        partnerId: "p-1",
+        sessionToken: "background-token",
+      });
+      ws.emitClose();
+      expect(client.getSnapshot().connection).toBe("reconnecting");
+      expect(client.getSnapshot().phase).toBe("chatting");
+
+      client.checkConnection();
+
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      expect(client.getSnapshot().connection).toBe("reconnecting");
+      expect(FakeWebSocket.instances[1]!.url).toBe(
+        "wss://chat.example.workers.dev/ws?resume=background-token"
+      );
+      vi.advanceTimersByTime(30_000);
+      expect(FakeWebSocket.instances).toHaveLength(2);
+
+      client.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the transcript bounded over a long conversation", () => {
     FakeWebSocket.instances = [];
     const client = new ChatSessionClient({
@@ -433,6 +478,88 @@ describe("ChatSessionClient", () => {
     expect(JSON.parse(ws.sent.at(-1)!).replyTo).toBeUndefined();
 
     client.disconnect();
+  });
+
+  it("sends one seen receipt for a received message and marks its own message seen", () => {
+    FakeWebSocket.instances = [];
+    const client = new ChatSessionClient({
+      url: "wss://chat.example.workers.dev/ws",
+      createSocket: (url) => new FakeWebSocket(url),
+    });
+
+    client.connect();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.emitOpen();
+    ws.emitMessage({
+      type: "matched",
+      partnerId: "p-1",
+      sessionToken: "tok-1",
+    });
+    ws.emitMessage({
+      type: "message",
+      text: "incoming",
+      from: "stranger",
+      id: "s-1",
+    });
+    client.markMessageSeen("s-1");
+    client.markMessageSeen("s-1");
+
+    expect(ws.sent.filter((frame) => JSON.parse(frame).type === "seen")).toEqual(
+      [JSON.stringify({ type: "seen", messageId: "s-1" })]
+    );
+
+    client.sendMessage("outgoing");
+    const outgoingId = client.getSnapshot().messages.at(-1)!.id;
+    ws.emitMessage({ type: "seen", messageId: outgoingId });
+    expect(client.getSnapshot().messages.at(-1)).toMatchObject({
+      id: outgoingId,
+      seen: true,
+    });
+
+    client.disconnect();
+  });
+
+  it("flushes a queued seen receipt after reconnecting", () => {
+    vi.useFakeTimers();
+    try {
+      FakeWebSocket.instances = [];
+      const client = new ChatSessionClient({
+        url: "wss://chat.example.workers.dev/ws",
+        createSocket: (url) => new FakeWebSocket(url),
+      });
+
+      client.connect();
+      const firstSocket = FakeWebSocket.instances[0]!;
+      firstSocket.emitOpen();
+      firstSocket.emitMessage({
+        type: "matched",
+        partnerId: "p-1",
+        sessionToken: "tok-1",
+      });
+      firstSocket.emitMessage({
+        type: "message",
+        text: "seen while reconnecting",
+        from: "stranger",
+        id: "s-pending",
+      });
+      firstSocket.emitClose();
+
+      client.markMessageSeen("s-pending");
+      expect(firstSocket.sent.some((frame) => JSON.parse(frame).type === "seen")).toBe(
+        false
+      );
+
+      vi.advanceTimersByTime(1_000);
+      const resumedSocket = FakeWebSocket.instances[1]!;
+      resumedSocket.emitOpen();
+      expect(resumedSocket.sent).toContain(
+        JSON.stringify({ type: "seen", messageId: "s-pending" })
+      );
+
+      client.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("edits one of our messages locally and relays the edit", () => {

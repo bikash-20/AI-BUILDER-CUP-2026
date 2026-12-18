@@ -59,10 +59,12 @@ export function ChatApp() {
 
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("online", handleOnline);
+    window.addEventListener("pageshow", reconnectIfNeeded);
 
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener("pageshow", reconnectIfNeeded);
       unsubscribe();
       client.disconnect();
       clientRef.current = null;
@@ -74,6 +76,10 @@ export function ChatApp() {
   const sendMessage = useCallback(
     (text: string, replyTo?: string) =>
       clientRef.current?.sendMessage(text, replyTo) ?? false,
+    []
+  );
+  const markMessageSeen = useCallback(
+    (messageId: string) => clientRef.current?.markMessageSeen(messageId),
     []
   );
   const toggleReaction = useCallback(
@@ -127,6 +133,7 @@ export function ChatApp() {
         graceSeconds={snapshot.graceSeconds}
         error={snapshot.error}
         onSendMessage={sendMessage}
+        onMarkSeen={markMessageSeen}
         onEditMessage={editMessage}
         onToggleReaction={toggleReaction}
         onTypingChange={(isTyping) => clientRef.current?.setTyping(isTyping)}

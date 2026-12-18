@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import {
   ArrowUp,
+  CheckCheck,
   CornerUpLeft,
   Pencil,
   RotateCw,
@@ -34,6 +35,8 @@ import type {
 import {
   getSwipeReplyOffset,
   isSwipeReply,
+  MOUSE_DRAG_REPLY_THRESHOLD,
+  SWIPE_REPLY_THRESHOLD,
 } from "@/lib/swipe-reply";
 
 interface ChatRoomViewProps {
@@ -45,6 +48,7 @@ interface ChatRoomViewProps {
   graceSeconds: number | null;
   error: ChatError | null;
   onSendMessage: (text: string, replyTo?: string) => boolean;
+  onMarkSeen: (messageId: string) => void;
   onEditMessage: (messageId: string, text: string) => boolean;
   onToggleReaction: (messageId: string, emoji: ReactionEmoji) => void;
   onTypingChange: (isTyping: boolean) => void;
@@ -144,47 +148,61 @@ const MessageBubble = memo(function MessageBubble({
   }
 
   const isMe = message.from === "me";
-  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeStartRef = useRef<
+    {
+      x: number;
+      y: number;
+      pointerId: number;
+      pointerType: string;
+    } | null
+  >(null);
   const didSwipeRef = useRef(false);
   const swipeOffsetRef = useRef(0);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "touch" || !event.isPrimary) return;
-    swipeStartRef.current = { x: event.clientX, y: event.clientY };
+    if (!event.isPrimary || event.button !== 0) return;
+    swipeStartRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+    };
     didSwipeRef.current = false;
-    if (bubbleRef.current) {
-      bubbleRef.current.style.transition = "none";
+    event.currentTarget.style.transition = "none";
+
+    if (event.pointerType !== "touch") {
+      event.currentTarget.setPointerCapture(event.pointerId);
     }
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
     const start = swipeStartRef.current;
-    if (!start) return;
+    if (!start || event.pointerId !== start.pointerId) return;
     const deltaX = event.clientX - start.x;
     const deltaY = event.clientY - start.y;
     if (deltaX > 0 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
       swipeOffsetRef.current = getSwipeReplyOffset(deltaX);
-      if (bubbleRef.current) {
-        bubbleRef.current.style.transform = `translateX(${swipeOffsetRef.current}px)`;
-      }
+      event.currentTarget.style.transform = `translateX(${swipeOffsetRef.current}px)`;
     }
   }
 
   function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
     const start = swipeStartRef.current;
+    if (!start || event.pointerId !== start.pointerId) return;
     swipeStartRef.current = null;
-    if (!start) return;
 
     const deltaX = event.clientX - start.x;
     const deltaY = event.clientY - start.y;
-    const reply = isSwipeReply(deltaX, deltaY);
+    const threshold =
+      start.pointerType === "mouse"
+        ? MOUSE_DRAG_REPLY_THRESHOLD
+        : SWIPE_REPLY_THRESHOLD;
+    const reply = isSwipeReply(deltaX, deltaY, threshold);
     didSwipeRef.current = reply;
     swipeOffsetRef.current = 0;
-    if (bubbleRef.current) {
-      bubbleRef.current.style.transition = "transform 160ms ease";
-      bubbleRef.current.style.transform = "translateX(0)";
-    }
+    event.currentTarget.style.removeProperty("transition");
+    event.currentTarget.style.transform = "translateX(0)";
     if (reply) onReply(message.id);
   }
 
@@ -192,7 +210,7 @@ const MessageBubble = memo(function MessageBubble({
     swipeStartRef.current = null;
     swipeOffsetRef.current = 0;
     if (bubbleRef.current) {
-      bubbleRef.current.style.transition = "transform 160ms ease";
+      bubbleRef.current.style.removeProperty("transition");
       bubbleRef.current.style.transform = "translateX(0)";
     }
   }
@@ -202,8 +220,8 @@ const MessageBubble = memo(function MessageBubble({
       // The action bar is anchored to this element by the parent, which reads the
       // id back out of the DOM rather than threading a ref through the memo.
       data-message-id={message.id}
-      ref={bubbleRef}
       tabIndex={0}
+      role="group"
       onClick={() => {
         if (didSwipeRef.current) {
           didSwipeRef.current = false;
@@ -212,25 +230,28 @@ const MessageBubble = memo(function MessageBubble({
         onActivate(message.id);
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
         onActivate(message.id);
       }}
       aria-label={`${
         isMe ? "Your" : "Stranger's"
-      } message. Activate for reply and reaction options.`}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={resetSwipe}
-      style={{
-        touchAction: "pan-y",
-      }}
+      } message. Swipe or click and drag right to reply; activate for message options.`}
       className={`flex cursor-pointer flex-col rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-focus ${
         isMe ? "items-end" : "items-start"
       }`}
     >
-      <div className="max-w-[85%] sm:max-w-[78%]">
+      <div
+        ref={bubbleRef}
+        data-seen-message-id={message.from === "stranger" ? message.id : undefined}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={resetSwipe}
+        style={{ touchAction: "pan-y" }}
+        className="max-w-[85%] cursor-grab transition-transform duration-150 active:cursor-grabbing motion-reduce:transition-none sm:max-w-[78%]"
+      >
         <div
           className={`rounded-2xl px-4 py-2.5 text-[15px] font-medium leading-[1.5] tracking-[-0.005em] break-words sm:px-4.5 sm:text-[15.5px] ${
             isMe ? "bubble-me rounded-br-sm" : "bubble-stranger rounded-bl-sm"
@@ -244,6 +265,16 @@ const MessageBubble = memo(function MessageBubble({
             </span>
           ) : null}
         </div>
+
+        {message.from === "me" && message.seen ? (
+          <span
+            aria-label="Seen by stranger"
+            className="mt-1 flex items-center justify-end gap-1 text-[10.5px] font-semibold text-accent-text"
+          >
+            <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Seen</span>
+          </span>
+        ) : null}
 
         <ReactionRow message={message} onToggleReaction={onToggleReaction} />
       </div>
@@ -273,6 +304,7 @@ export function ChatRoomView({
   graceSeconds,
   error,
   onSendMessage,
+  onMarkSeen,
   onEditMessage,
   onToggleReaction,
   onTypingChange,
@@ -287,12 +319,89 @@ export function ChatRoomView({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const transcriptRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, partnerTyping, phase]);
+
+  useEffect(() => {
+    const root = transcriptRef.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+
+    const observedTargets = new Set<Element>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (document.visibilityState !== "visible") return;
+        for (const entry of entries) {
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
+          const target = entry.target as HTMLElement;
+          const messageId = target.dataset.seenMessageId;
+          if (!messageId) continue;
+          observer.unobserve(target);
+          observedTargets.delete(target);
+          onMarkSeen(messageId);
+        }
+      },
+      { root, threshold: [0, 0.6] }
+    );
+
+    const observeNode = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      if (node.matches("[data-seen-message-id]") && !observedTargets.has(node)) {
+        observedTargets.add(node);
+        observer.observe(node);
+      }
+      node
+        .querySelectorAll("[data-seen-message-id]")
+        .forEach((target) => {
+          if (observedTargets.has(target)) return;
+          observedTargets.add(target);
+          observer.observe(target);
+        });
+    };
+
+    const unobserveNode = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      if (observedTargets.delete(node)) observer.unobserve(node);
+      node.querySelectorAll("[data-seen-message-id]").forEach((target) => {
+        if (observedTargets.delete(target)) observer.unobserve(target);
+      });
+    };
+
+    root
+      .querySelectorAll("[data-seen-message-id]")
+      .forEach((target) => {
+        observedTargets.add(target);
+        observer.observe(target);
+      });
+
+    const mutations = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach(observeNode);
+        record.removedNodes.forEach(unobserveNode);
+      }
+    });
+    mutations.observe(root, { childList: true, subtree: true });
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const target of observedTargets) {
+        observer.unobserve(target);
+        observer.observe(target);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      mutations.disconnect();
+      observer.disconnect();
+      observedTargets.clear();
+    };
+  }, [onMarkSeen]);
 
   useEffect(() => {
     if (phase === "chatting") {
@@ -438,6 +547,12 @@ export function ChatRoomView({
   const replyTarget = replyToId ? messageById.get(replyToId) : undefined;
   const editingMessage = editingId ? messageById.get(editingId) : undefined;
   const activeMessage = activeId ? messageById.get(activeId) : undefined;
+  const shouldShowChatIntro =
+    !messages.some((message) => message.from === "me") &&
+    phase !== "partner_left";
+  const visibleMessages = shouldShowChatIntro
+    ? messages
+    : messages.filter((message) => message.systemNotice !== "chat_started");
 
   const canSend =
     phase === "chatting" &&
@@ -596,9 +711,12 @@ export function ChatRoomView({
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 sm:px-5 sm:py-6">
+      <main
+        ref={transcriptRef}
+        className="relative z-10 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 sm:px-5 sm:py-6"
+      >
         <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3">
-          {messages.map((msg) => (
+          {visibleMessages.map((msg) => (
             <MessageBubble
               key={msg.id}
               message={msg}
@@ -655,6 +773,12 @@ export function ChatRoomView({
               className="mx-auto mb-2.5 w-fit rounded-full border border-warn-line bg-warn-bg px-3.5 py-1 text-center text-[12.5px] font-semibold text-warn-ink"
             >
               {error.message}
+            </p>
+          ) : null}
+
+          {shouldShowChatIntro ? (
+            <p className="mb-2 text-center text-[11px] font-medium text-ink-faint">
+              A friendly reminder: be kind and respectful to each other.
             </p>
           ) : null}
 

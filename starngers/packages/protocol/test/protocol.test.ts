@@ -104,6 +104,28 @@ describe("parseClientMessage", () => {
     });
   });
 
+  it("parses seen receipts only for valid message ids", () => {
+    expect(
+      parseClientMessage(JSON.stringify({ type: "seen", messageId: "m-1" }))
+    ).toEqual({
+      ok: true,
+      message: { type: "seen", messageId: "m-1" },
+    });
+    expect(
+      parseClientMessage(
+        JSON.stringify({ type: "seen", messageId: "../invalid" })
+      )
+    ).toEqual({ ok: false, code: "INVALID_MESSAGE" });
+    expect(
+      parseServerMessage(JSON.stringify({ type: "seen", messageId: "m-1" }))
+    ).toEqual({ type: "seen", messageId: "m-1" });
+    expect(
+      parseServerMessage(
+        JSON.stringify({ type: "seen", messageId: "../invalid" })
+      )
+    ).toBeNull();
+  });
+
   it("carries a reply reference through when present", () => {
     expect(
       parseClientMessage(

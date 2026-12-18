@@ -12,6 +12,7 @@ export const MAX_RECENT_EVENTS = 100;
 export const TYPING_WINDOW_MS = 3_000;
 export const TYPING_MAX_FRAMES = 6;
 export const RATE_LIMIT_MAX_REACTIONS = 20;
+export const RATE_LIMIT_MAX_SEEN = 100;
 export const MAX_MESSAGE_ID_LENGTH = 64;
 
 /**
@@ -59,6 +60,7 @@ export type ClientMessage =
   | { type: "leave" }
   | { type: "message"; text: string; id: string; replyTo?: string }
   | { type: "edit"; text: string; id: string }
+  | { type: "seen"; messageId: string }
   | { type: "typing"; isTyping: boolean }
   | {
       type: "reaction";
@@ -81,6 +83,7 @@ export type ServerMessage =
       replyTo?: string;
     }
   | { type: "edit"; text: string; id: string }
+  | { type: "seen"; messageId: string }
   | { type: "typing"; isTyping: boolean }
   | {
       type: "reaction";
@@ -197,6 +200,15 @@ export function parseClientMessage(raw: string): ParseClientMessageResult {
         message: { type: "edit", text: parsed.text, id: parsed.id },
       };
     }
+    case "seen": {
+      if (!isValidMessageId(parsed.messageId)) {
+        return { ok: false, code: "INVALID_MESSAGE" };
+      }
+      return {
+        ok: true,
+        message: { type: "seen", messageId: parsed.messageId },
+      };
+    }
     case "reaction": {
       if (!isValidMessageId(parsed.messageId)) {
         return { ok: false, code: "INVALID_MESSAGE" };
@@ -285,6 +297,10 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       }
       return { type: "edit", text: parsed.text, id: parsed.id };
     }
+    case "seen":
+      return isValidMessageId(parsed.messageId)
+        ? { type: "seen", messageId: parsed.messageId }
+        : null;
     case "reaction": {
       if (!isValidMessageId(parsed.messageId)) return null;
       if (!isReactionEmoji(parsed.emoji)) return null;

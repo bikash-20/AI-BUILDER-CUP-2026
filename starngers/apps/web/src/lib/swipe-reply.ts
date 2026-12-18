@@ -1,4 +1,5 @@
 export const SWIPE_REPLY_THRESHOLD = 44;
+export const MOUSE_DRAG_REPLY_THRESHOLD = 24;
 export const SWIPE_REPLY_MAX_OFFSET = 72;
 
 export function getSwipeReplyOffset(deltaX: number): number {
@@ -8,9 +9,13 @@ export function getSwipeReplyOffset(deltaX: number): number {
   );
 }
 
-export function isSwipeReply(deltaX: number, deltaY: number): boolean {
+export function isSwipeReply(
+  deltaX: number,
+  deltaY: number,
+  threshold = SWIPE_REPLY_THRESHOLD
+): boolean {
   return (
-    deltaX >= SWIPE_REPLY_THRESHOLD &&
+    deltaX >= threshold &&
     deltaX > Math.abs(deltaY) * 1.2
   );
 }

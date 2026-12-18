@@ -5,7 +5,7 @@ import {
   runInDurableObject,
   SELF,
 } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   MAX_MESSAGE_LENGTH,
   MAX_RECENT_EVENTS,
@@ -66,6 +66,14 @@ class TestSocketClient {
       } else {
         this.queue.push(parsed);
       }
+
+      beforeEach(async () => {
+        const stub = env.CHAT_ROOM.getByName("global");
+        await runInDurableObject(stub, async (_instance, state) => {
+          await state.storage.deleteAll();
+        });
+        await evictDurableObject(stub);
+      });
     });
   }
 
@@ -844,6 +852,33 @@ describe("Slice 4 — Regressions for fixed defects", () => {
       messageId: "m-1",
       emoji: "😂",
       op: "remove",
+    });
+
+    alice.send({ type: "leave" });
+    await bob.waitForType("partner_left");
+    alice.close();
+    bob.close();
+  });
+
+  it("relays a seen receipt to the message sender without echoing it", async () => {
+    const alice = await connectClient();
+    const bob = await connectClient();
+    await alice.waitForType("online");
+    await bob.waitForType("online");
+
+    alice.send({ type: "join" });
+    await alice.waitForType("queued");
+    bob.send({ type: "join" });
+    await alice.waitForType("matched");
+    await bob.waitForType("matched");
+
+    alice.send({ type: "message", text: "read me", id: "m-seen-1" });
+    await bob.waitForType("message");
+
+    bob.send({ type: "seen", messageId: "m-seen-1" });
+    expect(await alice.waitForType("seen")).toEqual({
+      type: "seen",
+      messageId: "m-seen-1",
     });
 
     alice.send({ type: "leave" });

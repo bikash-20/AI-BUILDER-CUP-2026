@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getFallbackLink,
+  shouldShowFallbackBanner,
 } from "../src/lib/fallback-link";
 
 describe("fallback link", () => {
@@ -22,5 +23,21 @@ describe("fallback link", () => {
   it("does not show a fallback on local or unrelated hosts", () => {
     expect(getFallbackLink("localhost")).toBeNull();
     expect(getFallbackLink("example.com")).toBeNull();
+  });
+
+  it("shows until the user dismisses it", () => {
+    expect(
+      shouldShowFallbackBanner(
+        "mu-strangers.bikashpubg678.workers.dev",
+        false
+      )
+    ).toBe(true);
+    expect(
+      shouldShowFallbackBanner(
+        "mu-strangers.bikashpubg678.workers.dev",
+        true
+      )
+    ).toBe(false);
+    expect(shouldShowFallbackBanner("example.com", false)).toBe(false);
   });
 });

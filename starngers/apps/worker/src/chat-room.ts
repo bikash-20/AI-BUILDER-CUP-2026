@@ -3,6 +3,7 @@ import {
   parseClientMessage,
   RATE_LIMIT_MAX_MESSAGES,
   RATE_LIMIT_MAX_REACTIONS,
+  RATE_LIMIT_MAX_SEEN,
   RATE_LIMIT_WINDOW_MS,
   RECONNECT_GRACE_MS,
   TYPING_MAX_FRAMES,
@@ -23,6 +24,7 @@ export interface SocketAttachment {
   rateTimestamps: number[];
   typingTimestamps: number[];
   reactionTimestamps: number[];
+  seenTimestamps: number[];
   closed?: boolean;
   /**
    * Set while the partner's socket is known to be gone and the pairing is being
@@ -240,6 +242,7 @@ export class ChatRoom extends DurableObject<Env> {
           rateTimestamps: [],
           typingTimestamps: [],
           reactionTimestamps: [],
+          seenTimestamps: [],
         });
         await this.syncAlarm();
         this.stats.recordEvent("user_joined", now);
@@ -276,6 +279,7 @@ export class ChatRoom extends DurableObject<Env> {
         rateTimestamps: [],
         typingTimestamps: [],
         reactionTimestamps: [],
+        seenTimestamps: [],
       };
       this.setAttachment(server, attachment);
       this.stats.recordEvent("user_joined", now);
@@ -293,6 +297,7 @@ export class ChatRoom extends DurableObject<Env> {
       rateTimestamps: [],
       typingTimestamps: [],
       reactionTimestamps: [],
+      seenTimestamps: [],
     };
     this.setAttachment(server, attachment);
     this.stats.recordEvent("user_joined", now);
@@ -347,6 +352,9 @@ export class ChatRoom extends DurableObject<Env> {
           parsed.message.op
         );
         break;
+      case "seen":
+        this.handleSeen(ws, attachment, parsed.message.messageId);
+        break;
     }
   }
 
@@ -390,6 +398,7 @@ export class ChatRoom extends DurableObject<Env> {
             rateTimestamps: [],
             typingTimestamps: [],
             reactionTimestamps: [],
+            seenTimestamps: [],
           });
           this.send(partner.ws, { type: "partner_left" });
           this.stats.recordEvent("partner_left", now);
@@ -488,6 +497,7 @@ export class ChatRoom extends DurableObject<Env> {
         rateTimestamps: [],
         typingTimestamps: [],
         reactionTimestamps: [],
+        seenTimestamps: [],
       };
       const updatedPartner: SocketAttachment = {
         ...candidate.attachment,
@@ -498,6 +508,7 @@ export class ChatRoom extends DurableObject<Env> {
         rateTimestamps: [],
         typingTimestamps: [],
         reactionTimestamps: [],
+        seenTimestamps: [],
       };
 
       this.setAttachment(ws, updatedSelf);
@@ -551,6 +562,7 @@ export class ChatRoom extends DurableObject<Env> {
           rateTimestamps: [],
           typingTimestamps: [],
           reactionTimestamps: [],
+          seenTimestamps: [],
         });
         this.send(partner.ws, { type: "partner_left" });
       }
@@ -566,6 +578,7 @@ export class ChatRoom extends DurableObject<Env> {
       rateTimestamps: [],
       typingTimestamps: [],
       reactionTimestamps: [],
+      seenTimestamps: [],
     });
   }
 
@@ -704,6 +717,38 @@ export class ChatRoom extends DurableObject<Env> {
       reactionTimestamps: recentReactions,
     });
     this.send(partner.ws, { type: "reaction", messageId, emoji, op });
+  }
+
+  private handleSeen(
+    ws: WebSocket,
+    attachment: SocketAttachment,
+    messageId: string
+  ): void {
+    if (attachment.state !== "paired" || !attachment.partnerId) return;
+
+    const now = Date.now();
+    const recentSeen = (attachment.seenTimestamps ?? []).filter(
+      (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+    );
+    if (recentSeen.length >= RATE_LIMIT_MAX_SEEN) {
+      this.setAttachment(ws, {
+        ...attachment,
+        seenTimestamps: recentSeen,
+      });
+      return;
+    }
+
+    const partner = this.indexByUserId(this.loadSockets(), ws).get(
+      attachment.partnerId
+    );
+    if (!partner) return;
+
+    recentSeen.push(now);
+    this.setAttachment(ws, {
+      ...attachment,
+      seenTimestamps: recentSeen,
+    });
+    this.send(partner.ws, { type: "seen", messageId });
   }
 
   private handleTyping(

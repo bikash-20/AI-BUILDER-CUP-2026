@@ -38,9 +38,11 @@ export interface ChatMessage {
   from: "me" | "stranger" | "system";
   text: string;
   ts: number;
+  systemNotice?: "chat_started" | "partner_left";
   /** Id of the message this one quotes. Resolved by the view against the transcript. */
   replyTo?: string;
   edited?: boolean;
+  seen?: boolean;
   /**
    * Who put each emoji here. The server relays a reaction without echoing it to the
    * sender, so the two sides each apply their own half locally; keeping the author
@@ -163,6 +165,8 @@ export class ChatSessionClient {
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
   private localTypingSent = false;
   private messageCounter = 0;
+  private readonly seenMessageIds = new Set<string>();
+  private readonly pendingSeenMessageIds = new Set<string>();
   private readonly idPrefix = createIdPrefix();
 
   private snapshot: ChatSnapshot = {
@@ -255,6 +259,7 @@ export class ChatSessionClient {
       this.snapshot.connection === "reconnecting" ||
       this.snapshot.connection === "disconnected"
     ) {
+      this.clearReconnectTimer();
       this.connect();
       return;
     }
@@ -295,6 +300,7 @@ export class ChatSessionClient {
     }
 
     this.setSessionToken(null);
+    this.clearSeenReceipts();
     this.wantQueuedOnReconnect = true;
     this.updateSnapshot({
       phase: "queued",
@@ -309,6 +315,7 @@ export class ChatSessionClient {
   leaveChat(): void {
     this.stopLocalTyping();
     this.setSessionToken(null);
+    this.clearSeenReceipts();
     this.wantQueuedOnReconnect = false;
     this.sendRaw({ type: "leave" });
     this.updateSnapshot({
@@ -436,6 +443,35 @@ export class ChatSessionClient {
     });
   }
 
+  markMessageSeen(messageId: string): void {
+    if (
+      this.snapshot.phase !== "chatting" &&
+      this.snapshot.phase !== "partner_reconnecting"
+    ) {
+      return;
+    }
+
+    const message = this.snapshot.messages.find(
+      (candidate) => candidate.id === messageId
+    );
+    if (
+      !message ||
+      message.from !== "stranger" ||
+      this.seenMessageIds.has(messageId)
+    ) {
+      return;
+    }
+
+    this.seenMessageIds.add(messageId);
+    this.pendingSeenMessageIds.add(messageId);
+    while (this.seenMessageIds.size > MAX_MESSAGES) {
+      const oldest = this.seenMessageIds.values().next().value;
+      if (oldest === undefined) break;
+      this.seenMessageIds.delete(oldest);
+    }
+    this.flushSeenReceipts();
+  }
+
   /**
    * Caps the retained transcript. A long-running chat otherwise grows the snapshot
    * (and every React render of it) without bound; the oldest messages scroll out of
@@ -554,6 +590,7 @@ export class ChatSessionClient {
         error: null,
       });
       this.startHeartbeat();
+      this.flushSeenReceipts();
       if (this.wantQueuedOnReconnect && this.snapshot.phase === "queued") {
         this.sendRaw({ type: "join" });
       }
@@ -617,6 +654,7 @@ export class ChatSessionClient {
         break;
       case "matched":
         this.wantQueuedOnReconnect = false;
+        this.clearSeenReceipts();
         this.setSessionToken(frame.sessionToken ?? null);
         this.updateSnapshot({
           phase: "chatting",
@@ -626,6 +664,7 @@ export class ChatSessionClient {
               from: "system",
               text: "You're now chatting with a stranger — messages disappear when either of you leaves.",
               ts: this.now(),
+              systemNotice: "chat_started",
               reactions: [],
             },
           ],
@@ -672,6 +711,9 @@ export class ChatSessionClient {
           ),
         });
         break;
+      case "seen":
+        this.applySeen(frame.messageId);
+        break;
       case "typing":
         if (this.snapshot.phase === "chatting") {
           this.updateSnapshot({ partnerTyping: frame.isTyping });
@@ -694,6 +736,7 @@ export class ChatSessionClient {
         // The pairing is over, so the token must not survive a reload: it would
         // otherwise try to resume a chat that no longer exists.
         this.setSessionToken(null);
+        this.clearSeenReceipts();
         this.wantQueuedOnReconnect = false;
         this.stopLocalTyping();
         this.updateSnapshot({
@@ -705,6 +748,7 @@ export class ChatSessionClient {
             from: "system",
             text: "Stranger left the chat.",
             ts: this.now(),
+            systemNotice: "partner_left",
             reactions: [],
           }),
         });
@@ -714,6 +758,7 @@ export class ChatSessionClient {
         // back to a clean queue instead of leaving the user in a chat that can no
         // longer send anything.
         this.setSessionToken(null);
+        this.clearSeenReceipts();
         this.wantQueuedOnReconnect = true;
         this.stopLocalTyping();
         this.updateSnapshot({
@@ -746,6 +791,37 @@ export class ChatSessionClient {
     } catch {
       return false;
     }
+  }
+
+  private flushSeenReceipts(): void {
+    if (
+      this.snapshot.phase !== "chatting" &&
+      this.snapshot.phase !== "partner_reconnecting"
+    ) {
+      return;
+    }
+
+    for (const messageId of this.pendingSeenMessageIds) {
+      if (!this.sendRaw({ type: "seen", messageId })) return;
+      this.pendingSeenMessageIds.delete(messageId);
+    }
+  }
+
+  private clearSeenReceipts(): void {
+    this.seenMessageIds.clear();
+    this.pendingSeenMessageIds.clear();
+  }
+
+  private applySeen(messageId: string): void {
+    let changed = false;
+    const messages = this.snapshot.messages.map((message) => {
+      if (message.id !== messageId || message.from !== "me" || message.seen) {
+        return message;
+      }
+      changed = true;
+      return { ...message, seen: true };
+    });
+    if (changed) this.updateSnapshot({ messages });
   }
 
   private startHeartbeat(): void {
