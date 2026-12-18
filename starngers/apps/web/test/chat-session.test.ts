@@ -282,6 +282,32 @@ describe("ChatSessionClient", () => {
     }
   });
 
+  it("checks a live socket immediately when the app becomes visible", () => {
+    vi.useFakeTimers();
+    try {
+      FakeWebSocket.instances = [];
+      const client = new ChatSessionClient({
+        url: "wss://chat.example.workers.dev/ws",
+        createSocket: (url) => new FakeWebSocket(url),
+      });
+
+      client.connect();
+      const ws = FakeWebSocket.instances[0]!;
+      ws.emitOpen();
+
+      client.checkConnection();
+      expect(ws.sent).toContain("ping");
+
+      vi.advanceTimersByTime(10_000);
+      expect(ws.closed).toBe(true);
+      expect(client.getSnapshot().connection).toBe("reconnecting");
+
+      client.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the transcript bounded over a long conversation", () => {
     FakeWebSocket.instances = [];
     const client = new ChatSessionClient({

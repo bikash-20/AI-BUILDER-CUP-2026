@@ -47,12 +47,7 @@ export function ChatApp() {
     // A backgrounded tab has its sockets frozen, and a mobile network handoff can
     // leave one that looks OPEN but delivers nothing. On wake, ask the client to
     // re-establish rather than waiting for a heartbeat that may never fire.
-    const reconnectIfNeeded = () => {
-      const status = client.getSnapshot().connection;
-      if (status === "reconnecting" || status === "disconnected") {
-        client.connect();
-      }
-    };
+    const reconnectIfNeeded = () => client.checkConnection();
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {

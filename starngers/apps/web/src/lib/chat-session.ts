@@ -249,6 +249,20 @@ export class ChatSessionClient {
     this.openSocket();
   }
 
+  checkConnection(): void {
+    if (
+      this.snapshot.connection === "reconnecting" ||
+      this.snapshot.connection === "disconnected"
+    ) {
+      this.connect();
+      return;
+    }
+
+    if (this.snapshot.connection === "connected") {
+      this.probeHeartbeat();
+    }
+  }
+
   disconnect(): void {
     this.disposed = true;
     this.clearTimers();
@@ -688,35 +702,43 @@ export class ChatSessionClient {
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
-      const socket = this.socket;
-      if (!socket) return;
-
-      if (socket.readyState === 1) {
-        try {
-          socket.send("ping");
-        } catch {
-          // Send failed; the close path below rebuilds the connection.
-        }
-      }
-
-      // A mobile network handoff leaves the socket OPEN while nothing is actually
-      // delivered, so no close event ever fires and the chat hangs indefinitely.
-      // Demand a pong within the window, and if it never arrives tear the socket
-      // down here. Waiting for the runtime to report the close is exactly what
-      // cannot be trusted on a dead network.
-      this.clearPongTimer();
-      this.pongTimer = setTimeout(() => {
-        this.pongTimer = null;
-        const stale = this.socket;
-        if (!stale) return;
-        try {
-          stale.close(4000, "pong timeout");
-        } catch {
-          // Already closing
-        }
-        this.handleSocketGone(stale);
-      }, PONG_TIMEOUT_MS);
+      this.probeHeartbeat();
     }, HEARTBEAT_INTERVAL_MS);
+  }
+
+  private probeHeartbeat(): void {
+    const socket = this.socket;
+    if (!socket) return;
+
+    if (socket.readyState !== 1) {
+      this.handleSocketGone(socket);
+      return;
+    }
+
+    try {
+      socket.send("ping");
+    } catch {
+      this.handleSocketGone(socket);
+      return;
+    }
+
+    // A mobile network handoff leaves the socket OPEN while nothing is actually
+    // delivered, so no close event ever fires and the chat hangs indefinitely.
+    // Demand a pong within the window, and if it never arrives tear the socket
+    // down here. Waiting for the runtime to report the close is exactly what
+    // cannot be trusted on a dead network.
+    this.clearPongTimer();
+    this.pongTimer = setTimeout(() => {
+      this.pongTimer = null;
+      const stale = this.socket;
+      if (!stale) return;
+      try {
+        stale.close(4000, "pong timeout");
+      } catch {
+        // Already closing
+      }
+      this.handleSocketGone(stale);
+    }, PONG_TIMEOUT_MS);
   }
 
   private stopHeartbeat(): void {

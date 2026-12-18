@@ -24,6 +24,10 @@ import type {
   ChatPhase,
   ConnectionStatus,
 } from "@/lib/chat-session";
+import {
+  getSwipeReplyOffset,
+  isSwipeReply,
+} from "@/lib/swipe-reply";
 
 interface ChatRoomViewProps {
   onlineCount: number;
@@ -114,11 +118,13 @@ const MessageBubble = memo(function MessageBubble({
   message,
   quoted,
   onActivate,
+  onReply,
   onToggleReaction,
 }: {
   message: ChatMessage;
   quoted: ChatMessage | undefined;
   onActivate: (messageId: string) => void;
+  onReply: (messageId: string) => void;
   onToggleReaction: (messageId: string, emoji: ReactionEmoji) => void;
 }) {
   if (message.from === "system") {
@@ -130,13 +136,73 @@ const MessageBubble = memo(function MessageBubble({
   }
 
   const isMe = message.from === "me";
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didSwipeRef = useRef(false);
+  const swipeOffsetRef = useRef(0);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+    swipeStartRef.current = { x: event.clientX, y: event.clientY };
+    didSwipeRef.current = false;
+    if (bubbleRef.current) {
+      bubbleRef.current.style.transition = "none";
+    }
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const start = swipeStartRef.current;
+    if (!start) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (deltaX > 0 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      swipeOffsetRef.current = getSwipeReplyOffset(deltaX);
+      if (bubbleRef.current) {
+        bubbleRef.current.style.transform = `translateX(${swipeOffsetRef.current}px)`;
+      }
+    }
+  }
+
+  function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    const reply = isSwipeReply(deltaX, deltaY);
+    didSwipeRef.current = reply;
+    swipeOffsetRef.current = 0;
+    if (bubbleRef.current) {
+      bubbleRef.current.style.transition = "transform 160ms ease";
+      bubbleRef.current.style.transform = "translateX(0)";
+    }
+    if (reply) onReply(message.id);
+  }
+
+  function resetSwipe() {
+    swipeStartRef.current = null;
+    swipeOffsetRef.current = 0;
+    if (bubbleRef.current) {
+      bubbleRef.current.style.transition = "transform 160ms ease";
+      bubbleRef.current.style.transform = "translateX(0)";
+    }
+  }
+
   return (
     <div
       // The action bar is anchored to this element by the parent, which reads the
       // id back out of the DOM rather than threading a ref through the memo.
       data-message-id={message.id}
+      ref={bubbleRef}
       tabIndex={0}
-      onClick={() => onActivate(message.id)}
+      onClick={() => {
+        if (didSwipeRef.current) {
+          didSwipeRef.current = false;
+          return;
+        }
+        onActivate(message.id);
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
@@ -145,6 +211,13 @@ const MessageBubble = memo(function MessageBubble({
       aria-label={`${
         isMe ? "Your" : "Stranger's"
       } message. Activate for reply and reaction options.`}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={resetSwipe}
+      style={{
+        touchAction: "pan-y",
+      }}
       className={`flex cursor-pointer flex-col rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-focus ${
         isMe ? "items-end" : "items-start"
       }`}
@@ -491,6 +564,7 @@ export function ChatRoomView({
               message={msg}
               quoted={msg.replyTo ? messageById.get(msg.replyTo) : undefined}
               onActivate={handleActivate}
+              onReply={handleReply}
               onToggleReaction={handleToggleReaction}
             />
           ))}
