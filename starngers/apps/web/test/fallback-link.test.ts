@@ -1,23 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
-  FALLBACK_WORKER_URL,
-  shouldShowFallbackLink,
+  getFallbackLink,
 } from "../src/lib/fallback-link";
 
 describe("fallback link", () => {
-  it("shows only on the original account host", () => {
+  it("points from each account host to the other account", () => {
     expect(
-      shouldShowFallbackLink("mu-strangers.bikashpubg678.workers.dev")
-    ).toBe(true);
+      getFallbackLink("mu-strangers.bikashpubg678.workers.dev")
+    ).toEqual({
+      url: "https://mu-strangers.bikashtalukder040.workers.dev",
+      label: "Open live backup",
+    });
     expect(
-      shouldShowFallbackLink("mu-strangers.bikashtalukder040.workers.dev")
-    ).toBe(false);
-    expect(shouldShowFallbackLink("localhost")).toBe(false);
+      getFallbackLink("mu-strangers.bikashtalukder040.workers.dev")
+    ).toEqual({
+      url: "https://mu-strangers.bikashpubg678.workers.dev",
+      label: "Open original live link",
+    });
   });
 
-  it("points to the second account Worker", () => {
-    expect(FALLBACK_WORKER_URL).toBe(
-      "https://mu-strangers.bikashtalukder040.workers.dev"
-    );
+  it("does not show a fallback on local or unrelated hosts", () => {
+    expect(getFallbackLink("localhost")).toBeNull();
+    expect(getFallbackLink("example.com")).toBeNull();
   });
 });
