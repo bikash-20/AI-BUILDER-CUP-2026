@@ -1,4 +1,4 @@
-const CACHE_NAME = "campus-strangers-v2";
+const CACHE_NAME = "campus-strangers-v3";
 const PRECACHE_URLS = [
   "/",
   "/admin/",

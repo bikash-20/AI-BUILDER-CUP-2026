@@ -6,6 +6,7 @@ import type { ReactionEmoji } from "@strangers/protocol";
 import { LandingView } from "@/components/chat/landing-view";
 import { MatchingView } from "@/components/chat/matching-view";
 import { ChatRoomView } from "@/components/chat/chat-room-view";
+import { FallbackLinkBanner } from "@/components/fallback-link-banner";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
 
 function resolveWsUrl(): string {
@@ -96,6 +97,7 @@ export function ChatApp() {
           onStartChat={() => clientRef.current?.startChat()}
         />
         <PwaInstallBanner visible />
+        <FallbackLinkBanner />
       </>
     );
   }
@@ -109,6 +111,7 @@ export function ChatApp() {
           onCancel={() => clientRef.current?.leaveChat()}
         />
         <PwaInstallBanner visible={false} />
+        <FallbackLinkBanner />
       </>
     );
   }
@@ -130,6 +133,7 @@ export function ChatApp() {
         onFindNew={() => clientRef.current?.startChat()}
       />
       <PwaInstallBanner visible={false} />
+      <FallbackLinkBanner />
     </>
   );
 }
