@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ACCENT_STORAGE_KEY,
+  DEFAULT_ACCENT,
   applyAccent,
   parseAccent,
   setAccent,
@@ -17,6 +18,10 @@ describe("accent preferences", () => {
     expect(parseAccent("pink")).toBe("pink");
     expect(parseAccent("green")).toBeNull();
     expect(parseAccent(null)).toBeNull();
+  });
+
+  it("uses chocolate as the default accent", () => {
+    expect(DEFAULT_ACCENT).toBe("chocolate");
   });
 
   it("applies and persists the selected accent", () => {

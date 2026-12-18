@@ -212,46 +212,9 @@
  * These come *after* the theme blocks and repeat :root / [data-theme="light"] on
  * purpose. A custom property declared twice on the same element resolves to the
  * last declaration, so repeating the default is what lets a later [data-accent]
- * override win, while an absent attribute still lands on the original blue.
+ * override win, while an absent attribute still lands on the original chocolate.
  */
 :root,
-[data-accent="blue"] {
-  --accent: #2f5bea;
-  --accent-hover: #4068f5;
-  --accent-focus: #2f5bea;
-  --accent-to: #3d47c9;
-  --accent-to-hover: #4b55d8;
-  --accent-line: rgba(107, 140, 255, 0.35);
-  --accent-bg: rgba(47, 91, 234, 0.2);
-  --accent-text: #a9bcff;
-  --accent-glow: rgba(47, 91, 234, 0.28);
-  --quote-line: rgba(107, 140, 255, 0.6);
-  --chip-mine-line: rgba(47, 91, 234, 0.7);
-  --chip-mine-bg: rgba(47, 91, 234, 0.2);
-  --dot-typing-a: #6b8cff;
-  --dot-typing-b: #8b7bff;
-}
-
-[data-theme="light"],
-[data-theme="light"][data-accent="blue"] {
-  --accent: #2563eb;
-  --accent-hover: #4f46e5;
-  --accent-focus: #2563eb;
-  --accent-to: #4f46e5;
-  --accent-to-hover: #4f46e5;
-  --accent-line: rgba(37, 99, 235, 0.25);
-  --accent-bg: rgba(37, 99, 235, 0.1);
-  --accent-text: #1d4ed8;
-  --accent-glow: rgba(37, 99, 235, 0.28);
-  --quote-line: rgba(37, 99, 235, 0.45);
-  --chip-mine-line: rgba(37, 99, 235, 0.45);
-  --chip-mine-bg: rgba(37, 99, 235, 0.1);
-  --dot-typing-a: #2563eb;
-  --dot-typing-b: #4f46e5;
-}
-
-/* Chocolate — warm cocoa. The second gradient stop is a deeper roast of the same
-   hue rather than a different family, so a pink or blue CTA has no brown edge. */
 [data-accent="chocolate"] {
   --accent: #7b4a2d;
   --accent-hover: #8f5a38;
@@ -269,7 +232,24 @@
   --dot-typing-b: #a86a44;
 }
 
-[data-theme="light"][data-accent="chocolate"] {
+[data-accent="blue"] {
+  --accent: #2f5bea;
+  --accent-hover: #4068f5;
+  --accent-focus: #2f5bea;
+  --accent-to: #3d47c9;
+  --accent-to-hover: #4b55d8;
+  --accent-line: rgba(107, 140, 255, 0.35);
+  --accent-bg: rgba(47, 91, 234, 0.2);
+  --accent-text: #a9bcff;
+  --accent-glow: rgba(47, 91, 234, 0.28);
+  --quote-line: rgba(107, 140, 255, 0.6);
+  --chip-mine-line: rgba(47, 91, 234, 0.7);
+  --chip-mine-bg: rgba(47, 91, 234, 0.2);
+  --dot-typing-a: #6b8cff;
+  --dot-typing-b: #8b7bff;
+}
+
+[data-theme="light"] {
   --accent: #7b4a2d;
   --accent-hover: #8f5a38;
   --accent-focus: #7b4a2d;
@@ -284,6 +264,23 @@
   --chip-mine-bg: rgba(123, 74, 45, 0.1);
   --dot-typing-a: #7b4a2d;
   --dot-typing-b: #a86a44;
+}
+
+[data-theme="light"][data-accent="blue"] {
+  --accent: #2563eb;
+  --accent-hover: #4f46e5;
+  --accent-focus: #2563eb;
+  --accent-to: #4f46e5;
+  --accent-to-hover: #4f46e5;
+  --accent-line: rgba(37, 99, 235, 0.25);
+  --accent-bg: rgba(37, 99, 235, 0.1);
+  --accent-text: #1d4ed8;
+  --accent-glow: rgba(37, 99, 235, 0.28);
+  --quote-line: rgba(37, 99, 235, 0.45);
+  --chip-mine-line: rgba(37, 99, 235, 0.45);
+  --chip-mine-bg: rgba(37, 99, 235, 0.1);
+  --dot-typing-a: #2563eb;
+  --dot-typing-b: #4f46e5;
 }
 
 /* Pink — rose, kept a step away from the danger red so a pink accent never makes

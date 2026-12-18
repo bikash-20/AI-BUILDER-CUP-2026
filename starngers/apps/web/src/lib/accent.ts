@@ -1,7 +1,7 @@
 export type Accent = "blue" | "chocolate" | "pink";
 
 export const ACCENT_STORAGE_KEY = "mu_strangers_accent";
-export const DEFAULT_ACCENT: Accent = "blue";
+export const DEFAULT_ACCENT: Accent = "chocolate";
 
 export const ACCENTS: readonly Accent[] = ["blue", "chocolate", "pink"];
 
