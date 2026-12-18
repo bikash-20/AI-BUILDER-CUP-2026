@@ -1,0 +1,612 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-display), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Every colour utility resolves to a plain custom property that [data-theme]
+     re-declares, so one class name is correct in both themes. `inline` stops
+     Tailwind from emitting a theme variable of its own that would shadow ours. */
+  --color-canvas: var(--canvas);
+  --color-surface-hover: var(--surface-hover);
+  --color-input: var(--input-bg);
+  --color-line: var(--line);
+  --color-divider: var(--divider);
+
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+
+  --color-accent: var(--accent);
+  --color-accent-focus: var(--accent-focus);
+
+  --color-online: var(--dot-online);
+  --color-warn: var(--dot-warn);
+  --color-idle: var(--dot-idle);
+  --color-typing-a: var(--dot-typing-a);
+  --color-typing-b: var(--dot-typing-b);
+
+  --color-danger-line: var(--danger-line);
+  --color-danger-line-hover: var(--danger-line-hover);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-bg-hover: var(--danger-bg-hover);
+  --color-danger-ink: var(--danger-ink);
+  --color-counter-over: var(--counter-over);
+  --color-warn-line: var(--warn-line);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --color-accent-line: var(--accent-line);
+  --color-accent-bg: var(--accent-bg);
+  --color-accent-text: var(--accent-text);
+  --color-online-line: var(--online-line);
+  --color-online-bg: var(--online-bg);
+  --color-online-text: var(--online-text);
+  --color-neutral-line: var(--neutral-line);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-text: var(--neutral-text);
+
+  --color-quote-line: var(--quote-line);
+  --color-quote-ink: var(--quote-ink);
+  --color-me-quote-line: var(--me-quote-line);
+  --color-me-quote-ink: var(--me-quote-ink);
+
+  --color-chip-mine-line: var(--chip-mine-line);
+  --color-chip-mine-bg: var(--chip-mine-bg);
+  --color-chip-other-line: var(--chip-other-line);
+  --color-chip-other-bg: var(--chip-other-bg);
+  --color-raised-line: var(--raised-line);
+  --color-picker-line: var(--picker-line);
+}
+
+/*
+ * Midnight ink — a dark palette built for long night-time reading sessions.
+ * Surfaces are layered navy rather than pure black (pure black on OLED smears
+ * and raises halation), and text is a warm off-white rather than #fff so the
+ * contrast ratio stays high without the glare that caused the eye strain.
+ */
+:root {
+  color-scheme: dark;
+
+  --canvas: #0b1220;
+  --canvas-raised: #111a2c;
+  --surface: #172033;
+  --surface-hover: #1d2942;
+  --input-bg: #111a2c;
+  --line: rgba(148, 163, 184, 0.16);
+  --divider: rgba(255, 255, 255, 0.15);
+
+  --ink: #e8edf7;
+  --ink-muted: #9aa8c0;
+  --ink-faint: #6b7a94;
+
+  --accent: #2f5bea;
+  --accent-hover: #4068f5;
+  --accent-focus: #2f5bea;
+  --on-accent: #ffffff;
+
+  --dot-online: #34d399;
+  --dot-warn: #fbbf24;
+  --dot-idle: #6b7a94;
+  --dot-typing-a: #6b8cff;
+  --dot-typing-b: #8b7bff;
+  --online-glow: transparent;
+
+  --danger-line: rgba(248, 113, 113, 0.3);
+  --danger-line-hover: rgba(248, 113, 113, 0.5);
+  --danger-bg: rgba(248, 113, 113, 0.1);
+  --danger-bg-hover: rgba(248, 113, 113, 0.2);
+  --danger-ink: #fca5a5;
+  --counter-over: #f87171;
+  --warn-line: rgba(251, 191, 36, 0.3);
+  --warn-bg: rgba(251, 191, 36, 0.1);
+  --warn-ink: #fcd34d;
+  --accent-line: rgba(107, 140, 255, 0.35);
+  --accent-bg: rgba(47, 91, 234, 0.2);
+  --accent-text: #a9bcff;
+  --online-line: rgba(52, 211, 153, 0.35);
+  --online-bg: rgba(52, 211, 153, 0.15);
+  --online-text: #6ee7b7;
+  --neutral-line: rgba(255, 255, 255, 0.15);
+  --neutral-bg: rgba(255, 255, 255, 0.06);
+  --neutral-text: #9aa8c0;
+
+  --quote-line: rgba(107, 140, 255, 0.6);
+  --quote-ink: #9aa8c0;
+  --me-quote-line: rgba(255, 255, 255, 0.45);
+  --me-quote-ink: rgba(255, 255, 255, 0.8);
+
+  --chip-mine-line: rgba(47, 91, 234, 0.7);
+  --chip-mine-bg: rgba(47, 91, 234, 0.2);
+  --chip-other-line: rgba(148, 163, 184, 0.2);
+  --chip-other-bg: #111a2c;
+  --raised-line: rgba(148, 163, 184, 0.2);
+  --picker-line: rgba(148, 163, 184, 0.24);
+
+  --scrollbar: rgba(148, 163, 184, 0.28);
+
+  --backdrop-bg: #0b1220;
+  /* One layer, so the visible fraction of the photo is just 1 minus the alpha:
+     22% at the top, 32% in the middle, 8% at the bottom. The old scrim stacked a
+     flat 0.72 under a 0.55/0.35/0.90 gradient, which compounded to 13%/18%/3% —
+     effectively no photo at all. Raise these to show more of the campus. */
+  --backdrop-scrim: linear-gradient(
+    to bottom,
+    rgba(11, 18, 32, 0.78),
+    rgba(11, 18, 32, 0.68) 50%,
+    rgba(11, 18, 32, 0.92)
+  );
+}
+
+/* Daylight glass — the original light theme: translucent white panels over a
+   pastel canvas, with backdrop blur doing the depth work. */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --canvas: #eef3fb;
+  --canvas-raised: #ffffff;
+  --surface: #ffffff;
+  --surface-hover: #ffffff;
+  --input-bg: rgba(255, 255, 255, 0.85);
+  --line: rgba(11, 22, 54, 0.12);
+  --divider: rgba(11, 22, 54, 0.15);
+
+  --ink: #0b1636;
+  --ink-muted: #334155;
+  --ink-faint: #64748b;
+
+  --accent: #2563eb;
+  --accent-hover: #4f46e5;
+  --accent-focus: #2563eb;
+  --on-accent: #ffffff;
+
+  --dot-online: #16a34a;
+  --dot-warn: #d97706;
+  --dot-idle: #64748b;
+  --dot-typing-a: #2563eb;
+  --dot-typing-b: #4f46e5;
+  --online-glow: rgba(22, 163, 74, 0.55);
+
+  --danger-line: rgba(220, 38, 38, 0.25);
+  --danger-line-hover: rgba(220, 38, 38, 0.45);
+  --danger-bg: rgba(254, 242, 242, 0.85);
+  --danger-bg-hover: #fee2e2;
+  --danger-ink: #b91c1c;
+  --counter-over: #dc2626;
+  --warn-line: rgba(217, 119, 6, 0.3);
+  --warn-bg: rgba(255, 251, 235, 0.95);
+  --warn-ink: #b45309;
+  --accent-line: rgba(37, 99, 235, 0.25);
+  --accent-bg: rgba(37, 99, 235, 0.1);
+  --accent-text: #1d4ed8;
+  --online-line: rgba(22, 163, 74, 0.25);
+  --online-bg: rgba(22, 163, 74, 0.1);
+  --online-text: #15803d;
+  --neutral-line: rgba(11, 22, 54, 0.12);
+  --neutral-bg: rgba(11, 22, 54, 0.05);
+  --neutral-text: #334155;
+
+  --quote-line: rgba(37, 99, 235, 0.45);
+  --quote-ink: #334155;
+  --me-quote-line: rgba(255, 255, 255, 0.6);
+  --me-quote-ink: rgba(255, 255, 255, 0.9);
+
+  --chip-mine-line: rgba(37, 99, 235, 0.45);
+  --chip-mine-bg: rgba(37, 99, 235, 0.1);
+  --chip-other-line: rgba(11, 22, 54, 0.12);
+  --chip-other-bg: rgba(255, 255, 255, 0.85);
+  --raised-line: rgba(255, 255, 255, 0.92);
+  --picker-line: rgba(255, 255, 255, 0.92);
+
+  --scrollbar: rgba(100, 116, 139, 0.35);
+
+  --backdrop-bg: #dbeafe;
+  --backdrop-scrim: none;
+}
+
+/*
+ * Accent choice. The picker writes data-accent onto <html> the same way the theme
+ * toggle writes data-theme, and these blocks re-declare only the accent family —
+ * surfaces, ink and the campus backdrop stay as the theme set them.
+ *
+ * These come *after* the theme blocks and repeat :root / [data-theme="light"] on
+ * purpose. A custom property declared twice on the same element resolves to the
+ * last declaration, so repeating the default is what lets a later [data-accent]
+ * override win, while an absent attribute still lands on the original blue.
+ */
+:root,
+[data-accent="blue"] {
+  --accent: #2f5bea;
+  --accent-hover: #4068f5;
+  --accent-focus: #2f5bea;
+  --accent-to: #3d47c9;
+  --accent-to-hover: #4b55d8;
+  --accent-line: rgba(107, 140, 255, 0.35);
+  --accent-bg: rgba(47, 91, 234, 0.2);
+  --accent-text: #a9bcff;
+  --accent-glow: rgba(47, 91, 234, 0.28);
+  --quote-line: rgba(107, 140, 255, 0.6);
+  --chip-mine-line: rgba(47, 91, 234, 0.7);
+  --chip-mine-bg: rgba(47, 91, 234, 0.2);
+  --dot-typing-a: #6b8cff;
+  --dot-typing-b: #8b7bff;
+}
+
+[data-theme="light"],
+[data-theme="light"][data-accent="blue"] {
+  --accent: #2563eb;
+  --accent-hover: #4f46e5;
+  --accent-focus: #2563eb;
+  --accent-to: #4f46e5;
+  --accent-to-hover: #4f46e5;
+  --accent-line: rgba(37, 99, 235, 0.25);
+  --accent-bg: rgba(37, 99, 235, 0.1);
+  --accent-text: #1d4ed8;
+  --accent-glow: rgba(37, 99, 235, 0.28);
+  --quote-line: rgba(37, 99, 235, 0.45);
+  --chip-mine-line: rgba(37, 99, 235, 0.45);
+  --chip-mine-bg: rgba(37, 99, 235, 0.1);
+  --dot-typing-a: #2563eb;
+  --dot-typing-b: #4f46e5;
+}
+
+/* Chocolate — warm cocoa. The second gradient stop is a deeper roast of the same
+   hue rather than a different family, so a pink or blue CTA has no brown edge. */
+[data-accent="chocolate"] {
+  --accent: #7b4a2d;
+  --accent-hover: #8f5a38;
+  --accent-focus: #a86a44;
+  --accent-to: #5a3320;
+  --accent-to-hover: #6b3f27;
+  --accent-line: rgba(200, 149, 110, 0.4);
+  --accent-bg: rgba(123, 74, 45, 0.28);
+  --accent-text: #e3b892;
+  --accent-glow: rgba(123, 74, 45, 0.4);
+  --quote-line: rgba(200, 149, 110, 0.65);
+  --chip-mine-line: rgba(160, 108, 72, 0.8);
+  --chip-mine-bg: rgba(123, 74, 45, 0.3);
+  --dot-typing-a: #c8956f;
+  --dot-typing-b: #a86a44;
+}
+
+[data-theme="light"][data-accent="chocolate"] {
+  --accent: #7b4a2d;
+  --accent-hover: #8f5a38;
+  --accent-focus: #7b4a2d;
+  --accent-to: #5a3320;
+  --accent-to-hover: #6b3f27;
+  --accent-line: rgba(123, 74, 45, 0.28);
+  --accent-bg: rgba(123, 74, 45, 0.1);
+  --accent-text: #7b4a2d;
+  --accent-glow: rgba(123, 74, 45, 0.34);
+  --quote-line: rgba(123, 74, 45, 0.5);
+  --chip-mine-line: rgba(123, 74, 45, 0.45);
+  --chip-mine-bg: rgba(123, 74, 45, 0.1);
+  --dot-typing-a: #7b4a2d;
+  --dot-typing-b: #a86a44;
+}
+
+/* Pink — rose, kept a step away from the danger red so a pink accent never makes
+   the Leave button look like part of the same family. */
+[data-accent="pink"] {
+  --accent: #e64980;
+  --accent-hover: #f06595;
+  --accent-focus: #f783ac;
+  --accent-to: #c2255c;
+  --accent-to-hover: #d6336c;
+  --accent-line: rgba(247, 131, 172, 0.4);
+  --accent-bg: rgba(230, 73, 128, 0.2);
+  --accent-text: #faa2c1;
+  --accent-glow: rgba(230, 73, 128, 0.3);
+  --quote-line: rgba(247, 131, 172, 0.65);
+  --chip-mine-line: rgba(230, 73, 128, 0.7);
+  --chip-mine-bg: rgba(230, 73, 128, 0.2);
+  --dot-typing-a: #f783ac;
+  --dot-typing-b: #e64980;
+}
+
+[data-theme="light"][data-accent="pink"] {
+  --accent: #d6336c;
+  --accent-hover: #e64980;
+  --accent-focus: #d6336c;
+  --accent-to: #a61e4d;
+  --accent-to-hover: #c2255c;
+  --accent-line: rgba(214, 51, 108, 0.28);
+  --accent-bg: rgba(214, 51, 108, 0.1);
+  --accent-text: #c2255c;
+  --accent-glow: rgba(214, 51, 108, 0.3);
+  --quote-line: rgba(214, 51, 108, 0.5);
+  --chip-mine-line: rgba(214, 51, 108, 0.45);
+  --chip-mine-bg: rgba(214, 51, 108, 0.1);
+  --dot-typing-a: #d6336c;
+  --dot-typing-b: #a61e4d;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/*
+ * In the components layer, not unlayered: utilities have to be able to override
+ * these (hover:bg-surface-hover, focus-within:border-accent-focus, text-ink). Unlayered
+ * rules beat every layered one regardless of specificity, which is why those
+ * hover and focus states silently did nothing before.
+ */
+@layer components {
+  /* Chat + admin canvas: a near-black navy with two very low-alpha colour washes
+     so the screen has depth without any bright region large enough to glare. */
+  .chat-canvas {
+    background-color: var(--canvas);
+    background-image:
+      radial-gradient(at 12% 8%, rgba(47, 91, 234, 0.16) 0px, transparent 46%),
+      radial-gradient(at 88% 92%, rgba(99, 102, 241, 0.12) 0px, transparent 46%);
+  }
+
+  /* Solid, opaque surfaces. The dark build stacks no translucent panels over a
+     photo and blurs nothing at runtime — expensive to composite on mobile. */
+  .panel {
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.04) inset,
+      0 18px 40px rgba(2, 6, 18, 0.45);
+  }
+
+  .bar {
+    background-color: rgba(11, 18, 32, 0.92);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .pill {
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+  }
+
+  /* The floating reply/react chips and the system notices. Borderless here; the
+     chips that need one add it as a utility, which is what kept the original
+     notices flat. */
+  .raised {
+    background-color: var(--canvas-raised);
+  }
+
+  .bubble-stranger {
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+
+  .bubble-me {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-to) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--on-accent);
+  }
+
+  .cta {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-to) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--on-accent);
+    box-shadow: 0 10px 24px var(--accent-glow);
+  }
+
+  .cta:hover:not(:disabled) {
+    background: linear-gradient(
+      135deg,
+      var(--accent-hover) 0%,
+      var(--accent-to-hover) 100%
+    );
+  }
+
+  .cta:disabled {
+    opacity: 0.5;
+  }
+
+  .campus-backdrop {
+    background-color: var(--backdrop-bg);
+  }
+
+  .campus-scrim {
+    background: var(--backdrop-scrim);
+  }
+
+  .online-dot {
+    box-shadow: 0 0 8px var(--online-glow);
+  }
+
+  /* The toggle renders both icons and lets the theme attribute pick one, so the
+     server HTML is identical either way and hydration has nothing to reconcile. */
+  .theme-icon-dark {
+    display: block;
+  }
+
+  .theme-icon-light {
+    display: none;
+  }
+
+  /* The active swatch is ringed from the data-accent attribute, so the picker
+     shows the right choice before hydration and without any React state. */
+  [data-accent="blue"] .swatch-blue,
+  [data-accent="chocolate"] .swatch-chocolate,
+  [data-accent="pink"] .swatch-pink {
+    box-shadow:
+      0 0 0 2px var(--canvas-raised),
+      0 0 0 4px var(--ink-muted);
+  }
+
+  /* ---- Light theme surfaces: the original translucent glass ---- */
+
+  [data-theme="light"] .chat-canvas {
+    background-color: #eef3fb;
+    background-image:
+      radial-gradient(at 14% 12%, rgba(147, 197, 253, 0.55) 0px, transparent 52%),
+      radial-gradient(at 86% 14%, rgba(249, 168, 212, 0.36) 0px, transparent 48%),
+      radial-gradient(at 78% 84%, rgba(165, 180, 252, 0.45) 0px, transparent 52%),
+      radial-gradient(at 18% 82%, rgba(186, 230, 253, 0.42) 0px, transparent 50%);
+  }
+
+  [data-theme="light"] .panel {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.8) 0%,
+      rgba(248, 251, 255, 0.68) 55%,
+      rgba(236, 244, 255, 0.74) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+      inset 0 2px 1px rgba(255, 255, 255, 0.95),
+      inset 0 -1px 1px rgba(148, 163, 184, 0.16),
+      0 24px 60px rgba(15, 29, 64, 0.22);
+    backdrop-filter: blur(40px) saturate(1.5);
+  }
+
+  [data-theme="light"] .bar {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(244, 248, 255, 0.68) 100%
+    );
+    border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 6px 24px rgba(15, 29, 64, 0.08);
+    backdrop-filter: blur(40px) saturate(1.5);
+  }
+
+  [data-theme="light"] .pill {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(241, 246, 255, 0.72) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 4px 14px rgba(15, 29, 64, 0.08);
+    backdrop-filter: blur(24px);
+  }
+
+  /* The floating chips keep the glass gradient but carry their own border colour,
+     because .raised adds a border as a utility and a plain border here would
+     outrank it. */
+  [data-theme="light"] .raised {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(241, 246, 255, 0.72) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 4px 14px rgba(15, 29, 64, 0.08);
+    backdrop-filter: blur(24px);
+  }
+
+  [data-theme="light"] .bubble-stranger {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(246, 250, 255, 0.76) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 6px 20px rgba(15, 29, 64, 0.08);
+    color: #0f172a;
+    backdrop-filter: blur(24px);
+  }
+
+  [data-theme="light"] .bubble-me {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-to) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 8px 22px var(--accent-glow);
+  }
+
+  [data-theme="light"] .cta {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-to) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
+      0 12px 28px var(--accent-glow);
+  }
+
+  [data-theme="light"] .cta:hover:not(:disabled) {
+    background: linear-gradient(
+      135deg,
+      var(--accent-hover) 0%,
+      var(--accent-to-hover) 100%
+    );
+  }
+
+  [data-theme="light"] .theme-icon-dark {
+    display: none;
+  }
+
+  [data-theme="light"] .theme-icon-light {
+    display: block;
+  }
+}
+
+::selection {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+[data-theme="light"] ::selection {
+  background-color: var(--accent-bg);
+  color: var(--ink);
+}
+
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.typing-dot-1 {
+  animation: typing-dot 1.2s ease-in-out infinite;
+}
+.typing-dot-2 {
+  animation: typing-dot 1.2s ease-in-out 0.16s infinite;
+}
+.typing-dot-3 {
+  animation: typing-dot 1.2s ease-in-out 0.32s infinite;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+/*
+ * Nothing may push the page sideways. 100vw includes the scrollbar gutter while
+ * the layout box does not, so a single `w-screen` child is enough to make the
+ * whole document horizontally scrollable on desktop. `clip` rather than `hidden`:
+ * hidden turns the element into a scroll container and would swallow the
+ * transcript's own scrolling.
+ */
+html,
+body {
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot-1,
+  .typing-dot-2,
+  .typing-dot-3,
+  .animate-pulse {
+    animation: none !important;
+  }
+}

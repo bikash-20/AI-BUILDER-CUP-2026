@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+apps/web/.next/
+apps/web/out/
+apps/web/next-env.d.ts
+
+# Cloudflare Wrangler
+apps/worker/.wrangler/
+apps/worker/.dev.vars
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Misc
+.DS_Store
+*.log
+coverage/

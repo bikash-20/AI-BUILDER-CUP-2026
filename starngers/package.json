@@ -1,0 +1,17 @@
+{
+  "name": "strangers-chat",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "pnpm build && pnpm --filter @strangers/worker dev",
+    "dev:worker": "pnpm --filter @strangers/worker dev",
+    "dev:web": "NEXT_PUBLIC_WS_URL=ws://localhost:8787/ws NEXT_PUBLIC_ADMIN_API_URL=http://localhost:8787 pnpm --filter @strangers/web dev",
+    "test": "pnpm -r test",
+    "test:protocol": "pnpm --filter @strangers/protocol test",
+    "test:worker": "pnpm --filter @strangers/worker test",
+    "test:web": "pnpm --filter @strangers/web test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm --filter @strangers/web build",
+    "deploy": "pnpm build && pnpm --filter @strangers/worker run deploy"
+  }
+}
